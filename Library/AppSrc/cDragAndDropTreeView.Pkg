@@ -1,0 +1,414 @@
+Use Dftreevw.Pkg
+Use CommCtrl.Pkg
+Use cTreeViewDragAndDropHelper.pkg
+
+Define WM_ONMOUSEMOVE For |CI$0200
+Define WM_LBUTTONUP   For |CI$0202
+
+Define TVI_ATITEM For |CI-99
+
+// External function definitions to support the dragging. See MSDN for more information
+External_Function ImageList_BeginDrag "ImageList_BeginDrag" Comctl32.Dll Handle himlTrack Integer iTrack Integer dxHotspot Integer dyHotspot Returns Boolean
+External_Function ImageList_DragMove "ImageList_DragMove" Comctl32.Dll Integer xPos Integer yPos Returns Boolean
+External_Function ImageList_DragEnter "ImageList_DragEnter" Comctl32.Dll Handle hWndLock Integer xPos Integer yPos Returns Boolean
+External_Function ImageList_Enddrag "ImageList_EndDrag" Comctl32.Dll Returns Void_Type
+External_Function ShowCursor "ShowCursor" User32.Dll Integer bState Returns Integer
+External_Function ImageList_DragLeave "ImageList_DragLeave" Comctl32.Dll Handle hwndLock Returns Integer
+External_Function ImageList_GetDragImage "ImageList_GetDragImage" Comctl32.Dll Pointer ppt Pointer pptHotspot Returns Handle
+
+// Struct declaration for the cursor position
+Struct tTreeViewPoint
+    Dword X
+    Dword Y
+End_Struct
+
+Class cDragAndDropTreeView Is A TreeView
+    Procedure Construct_Object
+        Forward Send Construct_Object
+
+        { Description = "Make this subclass a different classname to Windows to avoid that the" }
+        { Description += "external_messages are also send to the normal treeviews" }
+        Set External_Class_Name 'DFTreeViewDrag' To 'SysTreeView32'
+        Set External_Message WM_ONMOUSEMOVE To External_OnMouseMove
+        Set External_Message WM_LBUTTONUP To External_LButtonUp
+
+        { Description = "What treeview handle is being dragged" }
+        Property Handle phDragStartedAt 0
+        { Description = "Determines where the new item will be inserted when an insert item is" }
+        { Description += "issued on a item with child items" }
+        Property Integer Private.peDropPosition TVI_FIRST
+        { Description = "Stores the handle of the imagelist that is created for the drag image" }
+        Property Handle phDragImageList
+        { Description = "Stores whether you want to keep the mouse cursor visible during drag" }
+        Property Boolean pbHideMouseCursor False
+        { Description = "Property in which we store the object id that is used as helper object" }
+        Property Handle phoDragAndDropHelper
+        { Description = "Stores whether DragEnter was issued in single treeview" }
+        Property Boolean pbDragEnterDone
+    End_Procedure
+
+    { Description = "This function returns the value of peDropPosition if there is no" }
+    { Description += "helper object, that means drag and drop takes place in the same" }
+    { Description += "object. If there is a helper object the value of pbDropAtEnd is" }
+    { Description += "converted to the right drop position." }
+    Function peDropPosition Returns Integer
+        Handle hoDragHelperObject
+        Boolean bDropAtEnd
+        Integer eDropPosition
+
+        Get phoDragAndDropHelper To hoDragHelperObject
+        If (hoDragHelperObject > 0) Begin
+            Get pbDropAtEnd Of hoDragHelperObject To bDropAtEnd
+            If (bDropAtEnd) Begin
+                Move TVI_LAST To eDropPosition
+            End
+            Else Begin
+                Move TVI_FIRST To eDropPosition
+            End
+        End
+        Else Begin
+            Get Private.peDropPosition To eDropPosition
+        End
+
+        Function_Return eDropPosition
+    End_Function
+
+    { Description = "Helper function to set the private drop position property" }
+    Procedure Set peDropPosition Integer eDropPosition
+        Set Private.peDropPosition To eDropPosition
+    End_Procedure
+
+    { Description = "Add this object to the objects that can be used from dragging and dropping" }
+    Procedure End_Construct_Object
+        Handle hoDragAndDropHelper
+        Handle[] hDragObjects
+
+        Forward Send End_Construct_Object
+
+        Get phoDragAndDropHelper To hoDragAndDropHelper
+        If (hoDragAndDropHelper > 0) Begin
+            Get phDragObjects Of hoDragAndDropHelper To hDragObjects
+            Move Self To hDragObjects[SizeOfArray(hDragObjects)]
+            Set phDragObjects Of hoDragAndDropHelper To hDragObjects
+        End
+    End_Procedure
+
+    Function DoUpdateDragEnter Returns Integer
+        tTreeViewPoint CursorPos
+        Integer iVoid iDragStatus
+        Handle[2] hWnd
+        Handle hoDragAndDropHelper hImageList
+
+        Get phoDragAndDropHelper To hoDragAndDropHelper
+        If (hoDragAndDropHelper > 0) Begin
+            Get phTreeviewWindow Of hoDragAndDropHelper To hWnd[0]
+        End
+
+        Get Window_Handle To hWnd[1]
+
+        Move (GetCursorPos (AddressOf (CursorPos))) To iVoid
+        Move (ScreenToClient (hWnd[1], AddressOf (CursorPos))) To iVoid
+
+        If (hWnd[0] <> 0) Begin
+            If (hWnd[0] <> hWnd[1]) Begin
+                Move (ImageList_DragLeave (hWnd[0])) To iDragStatus
+                If (iDragStatus <> 0) Begin
+                    Move (ImageList_DragEnter (hWnd[1], CursorPos.X, Cursorpos.Y)) To iDragStatus
+                End
+            End
+            Else Begin
+                Move False to iDragStatus
+            End
+        End
+        Else Begin
+            Get pbDragEnterDone To iDragStatus
+            If (iDragStatus = 0) Begin
+                Move (ImageList_DragEnter (hWnd[1], CursorPos.X, CursorPos.Y)) To iDragStatus
+                Set pbDragEnterDone To True
+            End
+        End
+
+        If (iDragStatus <> 0) Begin
+            If (hoDragAndDropHelper > 0) Begin
+                Set phTreeviewWindow Of hoDragAndDropHelper To hWnd[1]
+            End
+        End
+
+        Function_Return iDragStatus
+    End_Function
+
+    { Description = "When the user moves the mouse over the treeview this event will make" }
+    { Description += "the dragimage to be repainted." }
+    Procedure External_OnMouseMove Integer wParam Integer lParam
+        Integer xPos yPos iRetval iMouseDisplayCounter
+        Integer iElements iElement
+        Handle hItem hoDragAndDropHelper
+        Handle[] hDragObjects
+        Boolean bHideMouseCursor
+
+        Get phoDragAndDropHelper To hoDragAndDropHelper
+        If (hoDragAndDropHelper > 0) Begin
+            Get phDragObjects Of hoDragAndDropHelper To hDragObjects
+        End
+        Else Begin
+            Move Self To hDragObjects[0]
+        End
+
+        Move (SizeOfArray (hDragObjects)) To iElements
+        Decrement iElements
+
+        For iElement From 0 To iElements
+            Get phDragStartedAt Of hDragObjects[iElement] To hItem
+            If (hItem > 0) Begin
+                Get DoUpdateDragEnter To iRetval
+                If (iRetval <> 0) Begin
+                    Move (Low (lParam)) To xPos
+                    Move (Hi (lParam)) To yPos
+                    Move (ImageList_DragMove (xPos, yPos)) To iRetval
+                    If (iRetval = 0) Begin
+                        Get pbHideMouseCursor To bHideMouseCursor
+                        If (bHideMouseCursor) Begin
+                            Move (ShowCursor (True)) To iMouseDisplayCounter
+                        End
+                        Error DFERR_PROGRAM "DragMove failed"
+                        If (bHideMouseCursor) Begin
+                            Move (ShowCursor (False)) To iMouseDisplayCounter
+                        End
+                    End
+                End
+            End
+        Loop
+    End_Procedure
+
+    { Description = "The treeview item is not really moved. The item and it's child items are copied" }
+    { Description += "in a recursive way from the old position to the new position." }
+    Function DoMoveItem Handle hItem Handle hNewParentItem Integer eDropPosition Returns Handle
+        String sItemLabel
+        Integer iItemImage iItemSelectedImage iItemData hInsertBeforeItem
+        Handle hNewItem hChildItem hVoid
+
+        // Should not happen, just to be sure
+        If (hItem = 0 Or hNewParentItem = 0) Begin
+            Procedure_Return
+        End
+
+        // Get the treeview item information
+        Get ItemLabel hItem To sItemLabel
+        Get ItemData hItem To iItemData
+        Get ItemImage hItem To iItemImage
+        Get ItemSelectedImage hItem To iItemSelectedImage
+
+        // Insert a new item with the information of the item to move
+        If (eDropPosition = TVI_ATITEM) Begin
+            Move hNewParentItem To hInsertBeforeItem
+            Get ParentItem hNewParentItem To hNewParentItem
+            Get InsertTreeItem sItemLabel hNewParentItem hInsertBeforeItem iItemData iItemImage iItemSelectedImage To hNewItem
+        End
+        Else Begin
+            Get InsertTreeItem sItemLabel hNewParentItem eDropPosition iItemData iItemImage iItemSelectedImage To hNewItem
+        End
+
+        // Recursively take the childitems too
+        Get ChildItem hItem To hChildItem
+        If (hChildItem <> 0) Begin
+            Repeat
+                Get DoMoveItem hChildItem hNewItem TVI_LAST To hVoid
+                Get NextSiblingItem hChildItem To hChildItem
+            Until (hChildItem = 0)
+        End
+
+        Function_Return hNewItem
+    End_Function
+
+    { Description = "Find out if the drop item is ok. For example you can not drag a parent item to one of" }
+    { Description += "it's children. Would cause a recursion error." }
+    Function IsDropItemOk Handle hDragStartedAt Handle hDropItem Returns Boolean
+        Handle hParentItem
+
+        If (hDragStartedAt = hDropItem) Begin
+            Function_Return False
+        End
+
+        Get ParentItem hDropItem To hParentItem
+        While (hParentItem <> 0)
+            If (hParentItem = hDragStartedAt) Begin
+                Function_Return False
+            End
+            Get ParentItem hParentItem To hParentItem
+        Loop
+
+        Function_Return True
+    End_Function
+
+    { Description = "When the user releases the left mouse button we will stop the dragging" }
+    { Description += "If the drop item location is OK we will move the item information to the" }
+    { Description += "new location. In all cases stop the dragging." }
+    Procedure External_LButtonUp Integer wParam Integer lParam
+        Handle hItem hItemHt hNewItem hDragStartedAt hoDragAndDropHelper hRootItem
+        Handle[] hDragObjects
+        Integer iRetval iMouseDisplayCounter iVoid eDropPosition
+        Integer iElements iElement
+        Boolean bItemOk bHideMouseCursor
+
+        Get phoDragAndDropHelper To hoDragAndDropHelper
+        If (hoDragAndDropHelper > 0) Begin
+            Get phDragObjects Of hoDragAndDropHelper To hDragObjects
+        End
+        Else Begin
+            Move Self To hDragObjects[0]
+        End
+
+        Move (SizeOfArray (hDragObjects)) To iElements
+        Decrement iElements
+
+        For iElement From 0 To iElements
+            Get phDragStartedAt Of hDragObjects[iElement] To hItem
+            If (hItem > 0) Begin
+                Get pbHideMouseCursor To bHideMouseCursor
+                Move (ImageList_Enddrag ()) To iVoid
+                Send DoDestroyDragImageList
+                If (bHideMouseCursor) Begin
+                    Move (ShowCursor (True)) To iMouseDisplayCounter
+                End
+                Get ItemHitTest To hItemHt
+                If (hItemHt <> 0) Begin
+                    If (hDragObjects[iElement] = Self) Begin
+                        Get IsDropItemOk hItem hItemHt To bItemOk
+                        If (bItemOk) Begin
+                            Get peDropPosition To eDropPosition
+                            Get DoMoveItem hItem hItemHt eDropPosition To hNewItem
+                            Send DoDeleteItem hItem
+                            Set CurrentTreeItem To hNewItem
+                        End
+                        Else Begin
+                            If (bHideMouseCursor) Begin
+                                Move (ShowCursor (True)) To iMouseDisplayCounter
+                            End
+                            Error DFERR_OPERATOR "The drop item is not a valid item"
+                        End
+                    End
+                    Else Begin
+                        Get phDragStartedAt Of hDragObjects[iElement] To hDragStartedAt
+                        Send DoCopyItem Of hDragObjects[iElement] Self hDragStartedAt hItemHt 0
+                        Set ItemChildCount hItemHt To 1
+                        Send DoDeleteItem Of hDragObjects[iElement] hDragStartedAt
+                    End
+                End
+                Else Begin
+                    Get phDragStartedAt Of hDragObjects[iElement] To hDragStartedAt
+                    Send DoCopyItem Of hDragObjects[iElement] Self hDragStartedAt 0 0
+                    Send DoDeleteItem Of hDragObjects[iElement] hDragStartedAt
+                End
+                Set phDragStartedAt Of hDragObjects[iElement] To 0
+            End
+        Loop
+
+        If (hoDragAndDropHelper > 0) Begin
+            Set phTreeviewWindow Of hoDragAndDropHelper To 0
+        End
+
+        Set pbDragEnterDone To False
+    End_Procedure
+
+    Procedure DoCopyItem Integer hoDestination Handle hStartedAtItem Handle hDestinationItem Integer iRecursionLevel
+        String sItemLabel
+        Integer iItemImage iItemSelectedImage iItemData eDropPosition
+        Handle hNewItem hChildItem
+
+        Get ItemLabel hStartedAtItem To sItemLabel
+        Get ItemData hStartedAtItem To iItemData
+        Get ItemImage hStartedAtItem To iItemImage
+        Get ItemSelectedImage hStartedAtItem To iItemSelectedImage
+
+        If (hDestinationItem <> 0) Begin
+            If (iRecursionLevel = 0) Begin
+                Get peDropPosition To eDropPosition
+                Get InsertTreeItem Of hoDestination sItemLabel hDestinationItem eDropPosition iItemData iItemImage iItemSelectedImage To hNewItem
+            End
+            Else Begin
+                Get AddTreeItem Of hoDestination sItemLabel hDestinationItem iItemData iItemImage iItemSelectedImage To hNewItem
+            End
+        End
+        Else Begin
+            Get peDropPosition To eDropPosition
+            Get InsertTreeItem Of hoDestination sItemLabel hDestinationItem eDropPosition iItemData iItemImage iItemSelectedImage To hNewItem
+        End
+
+        Get ChildItem hStartedAtItem To hChildItem
+        If (hChildItem <> 0) Begin
+            Repeat
+                Increment iRecursionLevel
+                Send DoCopyItem hoDestination hChildItem hNewItem iRecursionLevel
+                Get NextSiblingItem hChildItem To hChildItem
+            Until (hChildItem = 0)
+        End
+    End_Procedure
+
+    { Description = "The imagelist object that is created by the OnBeginDrag needs to be" }
+    { Description += "destroyed by ourselves. This is done here." }
+    Procedure DoDestroyDragImageList
+        Handle hDragImageList
+        Integer iRetval iMouseDisplayCounter
+        Boolean bHideMouseCursor
+
+        Get phDragImageList To hDragImageList
+        If (hDragImageList <> 0) Begin
+            Move (ImageList_Destroy (hDragImageList)) To iRetval
+            If (iRetval = 0) Begin
+                Get pbHideMouseCursor To bHideMouseCursor
+                If (bHideMouseCursor) Begin
+                    Move (ShowCursor (True)) To iMouseDisplayCounter
+                End
+                Error DFERR_PROGRAM "Cannot destroy dragimagelist (ImageList_Destroy)"
+            End
+            Set phDragImageList To 0
+        End
+    End_Procedure
+
+    { Description = "This event is started by the treeview. We make a snapshot of the item to drag and" }
+    { Description += "this is placed in hDragImageList. We try to start the dragging and set the property" }
+    { Description += "phDragStartedAt to the item handle that started the drag." }
+    Procedure OnBeginDrag Handle hItem
+        Handle hoImageList hDragImageList
+        Boolean bHideMouseCursor
+        Integer iRetval iMouseDisplayCounter
+
+        If (hItem <> 0) Begin
+            Get ImageListObject to hoImageList
+            If (hoImageList <> 0) Begin
+                Get WindowsMessage TVM_CREATEDRAGIMAGE 0 hItem to hDragImageList
+                Set phDragImageList To hDragImageList
+            End
+            If (hDragImageList <> 0) Begin
+                Get pbHideMouseCursor To bHideMouseCursor
+                If (bHideMouseCursor) Begin
+                    Move (ShowCursor (False)) To iMouseDisplayCounter
+                End
+                Move (ImageList_BeginDrag (hDragImageList, 0, 0, 0)) to iRetval
+                If (iRetval <> 0) Begin
+                    Get DoUpdateDragEnter To iRetval
+                    If (iRetval = 0) Begin
+                        If (bHideMouseCursor) Begin
+                            Move (ShowCursor (True)) To iMouseDisplayCounter
+                        End
+                        Error DFERR_PROGRAM "Cannot enter the dragging (ImageList_DragEnter)"
+                        Send DoDestroyDragImageList
+                    End
+                    Else Begin
+                        Set phDragStartedAt To hItem
+                    End
+                End
+                Else Begin
+                    If (bHideMouseCursor) Begin
+                        Move (ShowCursor (True)) To iMouseDisplayCounter
+                    End
+                    Error DFERR_PROGRAM "Cannot begin the dragging (ImageList_BeginDrag)"
+                    Send DoDestroyDragImageList
+                End
+            End
+            Else Begin
+                Error DFERR_PROGRAM "Cannot create a copy of the image for dragging"
+            End
+        End
+    End_Procedure
+End_Class

@@ -1,0 +1,14 @@
+Use Windows.pkg
+
+Class cTreeViewDragAndDropHelper Is A cObject
+    Procedure Construct_Object
+        Forward Send Construct_Object
+
+        { Description = "Stores the object id's that we can use to drag from or to drop into" }
+        Property Handle[] phDragObjects
+        { Description = "In this property we keep track of the window handle that is used while dragging" }
+        Property Handle phTreeviewWindow
+        { Description = "This property is to keep track if you want to drop items at the end of the treeview or at the current position" }
+        Property Boolean pbDropAtEnd
+    End_Procedure
+End_Class

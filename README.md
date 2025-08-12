@@ -1,21 +1,16 @@
-# Library Template
+# DragAndDropTreeview Library
+
+This library can be used when a Windows treeview control is needed with drag and drop capabilities. Drag and drop in a treeview is possible but also between multiple treeviews.
 
 ---
 
 ## Library Information
 
-This repository is a template for developing DataFlex Libraries. The `Library` directory should contain the library, and the `Demo` directory should be a demo workspace that uses the library. (Optional) the `help` directory can be used for documentation and release notes.
+This repository contains a Library directory where the source for the DragAndDropTreeview library is, and the Demo directory where you can find a demo workspace that uses the library.
 
-###### External Components
-
-If applicable, list the external components used in the table below:
-
-| Component | Version |
-| --------- | ------- |
-|           |         |
 
 ## General Information
 
 | Product  | Version           |
 | -------- | ----------------- |
-| DataFlex | 23.0, 24.0, 25.0  |
+| DataFlex | 25.0  |

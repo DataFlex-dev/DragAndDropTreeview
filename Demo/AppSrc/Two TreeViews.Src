@@ -1,0 +1,120 @@
+﻿Use Windows.Pkg
+Use Dferror.Pkg
+Use DfCursor.Pkg
+Use DfTreevw.Pkg
+Use cDragAndDropTreeView.Pkg
+Use cApplication.pkg
+Use cImageList32.pkg
+
+Object oApplication Is A cApplication
+End_Object
+
+Enumeration_List
+    Define tiDataFlex
+    Define tiBin
+    Define tiLib
+    Define tiExamples
+    Define tiOrderEntry
+    Define tiOrderEntryTab
+    Define tiSpecializedComponents
+    Define tiWebOrderDesktop
+    Define tiWebOrderMobile
+End_Enumeration_List
+
+Object oMainPanel Is A BasicPanel
+    Set Size To 175 280
+    Set piMinSize To 175 280
+    Set piMaxSize To 375 280
+    Set Locate_Mode To Center_On_Screen
+    Set Label To "Two Treeview drag and drop"
+    Set Maximize_Icon To False
+    Set Border_Style To Border_Thick
+    Set Icon to "DemoApp.Ico"
+
+    Object oImageList is an cImageList32
+        Set piMaxImages to 2
+
+        Procedure OnCreate
+            Integer iVoid
+            
+            Get AddImage "Root.Ico" to iVoid
+            Get AddImage "ProjectApplication.Ico" to iVoid
+        End_Procedure
+    End_Object
+
+    Object oTreeViewDragAndDropHelper Is A cTreeViewDragAndDropHelper
+    End_Object
+
+    Object oTreeView Is A cDragAndDropTreeView
+        Set Size To 100 127
+        Set Location To 5 5
+        Set ImageListObject To oImageList
+        Set phoDragAndDropHelper To oTreeViewDragAndDropHelper
+        Set peAnchors To anTopBottom
+
+        Procedure OnCreateTree
+            Handle hItemRoot hItemChild hItemExamples
+
+            Get AddTreeItem "DataFlex" 0 tiDataFlex 0 0 to hItemRoot
+            Get AddTreeItem "Bin" hItemRoot tiBin 0 0 to hItemChild
+            Get AddTreeItem "Lib" hItemRoot tiLib 0 0 to hItemChild
+            Get AddTreeItem "Examples" hItemRoot tiExamples 0 0 to hItemExamples
+            Get AddTreeItem "Order Entry" hItemExamples tiOrderEntry 1 1 to hItemChild
+            Get AddTreeItem "Order Entry Tab" hItemExamples tiOrderEntryTab 1 1 to hItemChild
+            Get AddTreeItem "Specialized Components" hItemExamples tiSpecializedComponents 1 1 to hItemChild
+            Get AddTreeItem "WebOrder Desktop" hItemExamples tiWebOrderDesktop 1 1 to hItemChild
+            Get AddTreeItem "WebOrder Mobile" hItemExamples tiWebOrderMobile 1 1 to hItemChild
+
+            Send DoExpandAll hItemRoot
+        End_Procedure
+    End_Object
+
+    Object oTreeView2 Is A cDragAndDropTreeView
+        Set Size To 100 127
+        Set Location To 5 145
+        Set ImageListObject To oImageList
+        Set phoDragAndDropHelper To oTreeViewDragAndDropHelper
+        Set peAnchors To anTopBottom
+
+        Procedure OnCreateTree
+            Handle hItemRoot hItemChild hItemExamples
+
+            Get AddTreeItem "DataFlex" 0 tiDataFlex 0 0 to hItemRoot
+            Get AddTreeItem "Bin" hItemRoot tiBin 0 0 to hItemChild
+            Get AddTreeItem "Lib" hItemRoot tiLib 0 0 to hItemChild
+            Get AddTreeItem "Examples" hItemRoot tiExamples 0 0 to hItemExamples
+            Get AddTreeItem "Order Entry" hItemExamples tiOrderEntry 1 1 to hItemChild
+            Get AddTreeItem "Order Entry Tab" hItemExamples tiOrderEntryTab 1 1 to hItemChild
+            Get AddTreeItem "Specialized Components" hItemExamples tiSpecializedComponents 1 1 to hItemChild
+            Get AddTreeItem "WebOrder Desktop" hItemExamples tiWebOrderDesktop 1 1 to hItemChild
+            Get AddTreeItem "WebOrder Mobile" hItemExamples tiWebOrderMobile 1 1 to hItemChild
+
+            Send DoExpandAll hItemRoot
+        End_Procedure
+    End_Object
+
+    Object oDropAtRadioGroup Is A RadioGroup
+        Set Label To "Drop"
+        Set Size To 40 127
+        Set Location To 110 5
+        Set peAnchors To anBottom
+
+        Object oDropAtTop Is A Radio
+            Set Label To "Top"
+            Set Location To 10 10
+        End_Object
+
+        Object oDropAtBottom is a Radio
+            Set Label to "Bottom"
+            Set Location to 25 10
+        End_Object
+
+        Procedure Notify_Select_State Integer iToItem Integer iFromItem
+            Set pbDropAtEnd Of oTreeViewDragAndDropHelper To (iToItem = 1)
+        End_Procedure
+    End_Object
+
+    Send Activate
+End_Object
+
+Start_Ui

@@ -1,0 +1,13 @@
+[Properties]
+Version=25.0
+[WorkspacePaths]
+ConfigFile=.\Programs\config.ws
+[Projects]
+Project0=Single TreeView.Src
+Project1=Two TreeViews.Src
+Project2=Three TreeViews.Src
+[Libraries]
+Lib1=..\Library\DragAndDropTreeView.sws
+[Conditionals]
+Is$WebApp=False
+Is$Win64=True
