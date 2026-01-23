@@ -1,5 +1,11 @@
-[Properties]
-Version=25.0
-[WorkspacePaths]
-ConfigFile=.\Programs\Config.ws
-[Projects]
+{
+    "description": "Windows treeview with drag and drop capabilities.",
+    "df": 26.0,
+    "package": {
+        "df-max": 26.0,
+        "df-min": 26.0,
+        "icon": "Icon.png",
+        "version": "1.0.0"
+    },
+    "workspaceName": "Drag And Drop Treeview"
+}

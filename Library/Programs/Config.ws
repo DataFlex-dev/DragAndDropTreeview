@@ -1,12 +1,12 @@
 [Workspace]
-Home=..\
-AppSrcPath=.\AppSrc
-AppHTMLPath=.\AppHtml
-BitmapPath=.\Bitmaps
-IdeSrcPath=.\IdeSrc
-DataPath=.\Data
-DDSrcPath=.\DdSrc
-HelpPath=.\Help
-ProgramPath=.\Programs
-FileList=.\Data\Filelist.cfg
-Description=Drag and Drop Treeview
+Home=..
+AppHTMLPath=AppHtml
+AppSrcPath=AppSrc
+DataPath=Data
+DDSrcPath=DDSrc
+BitmapPath=Bitmaps
+IdeSrcPath=IdeSrc
+HelpPath=Help
+ProgramPath=Programs
+FileList=Data/FileList.cfg
+Description=Windows treeview with drag and drop capabilities.
